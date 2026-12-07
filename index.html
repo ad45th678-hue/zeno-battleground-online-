@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ZENO BATTLEGROUND ONLINE</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101a18;font-family:Arial;color:white;touch-action:none}
+#view{position:fixed;inset:0}canvas{display:block}
+#top{position:fixed;top:12px;left:14px;right:14px;display:flex;justify-content:space-between;pointer-events:none;text-shadow:0 2px 5px #000}
+#logo{font-weight:1000;letter-spacing:2px;color:#ffd45a;font-size:clamp(17px,4vw,27px)}#status{text-align:right;font-size:12px;line-height:1.6}
+#tip{position:fixed;top:58px;left:14px;font-size:11px;text-shadow:0 2px 4px #000}
+#stick{position:fixed;left:22px;bottom:25px;width:132px;height:132px;border-radius:50%;background:#c9d9d933;border:2px solid #ffffff66;touch-action:none}
+#nub{position:absolute;width:54px;height:54px;border-radius:50%;background:#e7f1e8aa;border:2px solid white;left:37px;top:37px}
+#fire{position:fixed;right:25px;bottom:38px;width:82px;height:82px;border-radius:50%;border:2px solid white;background:#bd342ddd;color:white;font-weight:900}
+#jump{position:fixed;right:42px;bottom:135px;width:58px;height:58px;border-radius:50%;border:2px solid white;background:#263b35cc;color:white;font-weight:bold}
+#start{position:fixed;inset:0;background:#08120fe8;display:grid;place-items:center;padding:22px}
+.panel{max-width:440px;background:#172822;border:1px solid #77988766;border-radius:20px;padding:28px;text-align:center;box-shadow:0 18px 70px #000}
+h1{margin:0;color:#ffd45a;letter-spacing:2px}p{color:#d5e0da;line-height:1.5}button{cursor:pointer}
+#play{border:0;border-radius:12px;padding:14px 32px;background:#f0b832;color:#211b0b;font-size:18px;font-weight:900}
+#notice{font-size:11px;color:#aabdb3}
+#hit{position:fixed;inset:0;border:0 solid #ff3030;pointer-events:none}
+@media(min-width:850px){#stick{opacity:.65}#fire,#jump{opacity:.8}}
+</style></head><body>
+<div id="view"></div><div id="hit"></div>
+<div id="top"><div id="logo">ZENO BATTLEGROUND</div><div id="status">ONLINE: <b id="count">0</b><br>HP: <b id="hp">100</b><br><span id="conn">CONNECTING…</span></div></div>
+<div id="tip">Left stick: move · Drag screen: look around · FIRE: shoot</div>
+<div id="stick"><div id="nub"></div></div><button id="jump">JUMP</button><button id="fire">FIRE</button>
+<div id="start"><div class="panel"><h1>ZENO BATTLEGROUND</h1><p>Online multiplayer test arena. Meet other players in a new wild-island map with trees, rocks and military bunkers — no houses or cars.</p><p><b>Controls:</b> left joystick to move, drag the right side to look, FIRE to shoot.</p><button id="play">ENTER BATTLE</button><p id="notice">This is an online starter build. A public server must be hosted for everyone to join.</p></div></div>
+<script src="/socket.io/socket.io.js"></script>
+<script type="module">
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
+const mount=document.querySelector("#view");
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bc2c7);scene.fog=new THREE.Fog(0x9bc2c7,45,145);
+const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,220);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;mount.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xd8efff,0x526342,2));
+const sun=new THREE.DirectionalLight(0xffedc5,2.2);sun.position.set(-35,55,25);sun.castShadow=true;scene.add(sun);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(220,220),new THREE.MeshStandardMaterial({color:0x526d42,roughness:1}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+const mat=(c,r=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const green=mat(0x315b35), trunk=mat(0x62472d), rockmat=mat(0x777d78), sand=mat(0x8d8264), bunker=mat(0x59635a);
+function addTree(x,z,s=1){let t=new THREE.Mesh(new THREE.CylinderGeometry(.18*s,.28*s,2*s,7),trunk);t.position.set(x,s,z);t.castShadow=true;scene.add(t);for(let i=0;i<3;i++){let crown=new THREE.Mesh(new THREE.ConeGeometry((1.25-i*.18)*s,1.8*s,7),green);crown.position.set(x,(2.15+i*.72)*s,z);crown.castShadow=true;scene.add(crown)}}
+function addRock(x,z,s){let r=new THREE.Mesh(new THREE.DodecahedronGeometry(s,0),rockmat);r.position.set(x,s*.55,z);r.scale.y=.7;r.rotation.set(Math.random(),Math.random(),Math.random());r.castShadow=true;scene.add(r)}
+function addBunker(x,z){let b=new THREE.Mesh(new THREE.BoxGeometry(8,2.8,5),bunker);b.position.set(x,1.4,z);b.castShadow=true;scene.add(b);let roof=new THREE.Mesh(new THREE.BoxGeometry(8.5,.35,5.5),mat(0x39453f));roof.position.set(x,2.95,z);scene.add(roof);let door=new THREE.Mesh(new THREE.BoxGeometry(1.8,2,.2),mat(0x1b2925));door.position.set(x,1,z+2.55);scene.add(door)}
+for(let i=0;i<100;i++){let x=(Math.random()-.5)*190,z=(Math.random()-.5)*190;if(Math.hypot(x,z)>13)addTree(x,z,.7+Math.random()*.8)}
+for(let i=0;i<38;i++){let x=(Math.random()-.5)*170,z=(Math.random()-.5)*170;addRock(x,z,.5+Math.random()*1.4)}
+addBunker(-17,-18);addBunker(21,15);addBunker(34,-30);
+for(let i=0;i<5;i++){let road=new THREE.Mesh(new THREE.BoxGeometry(5,.08,34),sand);road.position.set(-40+i*20,.04,0);scene.add(road)}
+const socket=io();let myId=null,others=new Map(),playersCount=0;
+const bodyMat=mat(0x258bd0),headMat=mat(0xe0b28b),dark=mat(0x202b2c);
+function makeAvatar(color){let g=new THREE.Group();let m=mat(color);let torso=new THREE.Mesh(new THREE.CapsuleGeometry(.42,.8,4,8),m);torso.position.y=1.25;torso.castShadow=true;g.add(torso);let head=new THREE.Mesh(new THREE.SphereGeometry(.28,12,10),headMat);head.position.y=2;g.add(head);let gun=new THREE.Mesh(new THREE.BoxGeometry(.13,.13,1.1),dark);gun.position.set(.43,1.45,-.55);g.add(gun);scene.add(g);return g}
+let me=makeAvatar(0x258bd0),pos=new THREE.Vector3(0,0,0),yaw=0,pitch=.18,active=false,hp=100;
+function addRemote(p){if(p.id===myId)return;let a=makeAvatar(p.color||0xe7a33a);a.position.set(p.x,0,p.z);others.set(p.id,{mesh:a,data:p})}
+function count(){document.querySelector("#count").textContent=others.size+(myId?1:0)}
+socket.on("connect",()=>document.querySelector("#conn").textContent="SERVER CONNECTED");
+socket.on("disconnect",()=>document.querySelector("#conn").textContent="RECONNECTING…");
+socket.on("welcome",d=>{myId=d.id;d.players.forEach(addRemote);count()});
+socket.on("playerJoined",p=>{addRemote(p);count()});
+socket.on("playerMoved",p=>{let o=others.get(p.id);if(o){o.data=p;o.mesh.position.set(p.x,0,p.z);o.mesh.rotation.y=p.rot}});
+socket.on("playerLeft",id=>{let o=others.get(id);if(o){scene.remove(o.mesh);others.delete(id);count()}});
+socket.on("shot",s=>{if(s.id!==myId){let start=new THREE.Vector3(s.x,1.5,s.z);let end=start.clone().add(new THREE.Vector3(Math.sin(s.rot),0,-Math.cos(s.rot)).multiplyScalar(12));let line=new THREE.Line(new THREE.BufferGeometry().setFromPoints([start,end]),new THREE.LineBasicMaterial({color:0xffdf7a}));scene.add(line);setTimeout(()=>scene.remove(line),100)});
+function moveStick(e){const r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy,l=Math.hypot(dx,dy),max=43;if(l>max){dx=dx/l*max;dy=dy/l*max}joy.x=dx/max;joy.y=dy/max;nub.style.transform=`translate(${dx}px,${dy}px)`}
+const stick=document.querySelector("#stick"),nub=document.querySelector("#nub"),joy={x:0,y:0};let stickId=null;
+stick.addEventListener("pointerdown",e=>{stickId=e.pointerId;stick.setPointerCapture(stickId);moveStick(e)});
+stick.addEventListener("pointermove",e=>{if(e.pointerId===stickId)moveStick(e)});
+function release(){stickId=null;joy.x=joy.y=0;nub.style.transform="translate(0,0)"}stick.addEventListener("pointerup",release);stick.addEventListener("pointercancel",release);
+let lookId=null,lastX=0;renderer.domElement.addEventListener("pointerdown",e=>{if(e.clientX>innerWidth*.38){lookId=e.pointerId;lastX=e.clientX}});
+renderer.domElement.addEventListener("pointermove",e=>{if(e.pointerId===lookId){yaw-=(e.clientX-lastX)*.008;lastX=e.clientX}});
+addEventListener("pointerup",()=>lookId=null);
+document.querySelector("#fire").onclick=()=>{if(active)socket.emit("shoot",{});};
+document.querySelector("#jump").onclick=()=>{pos.y=.7;setTimeout(()=>pos.y=0,260)};
+document.querySelector("#play").onclick=()=>{active=true;document.querySelector("#start").style.display="none"};
+const clock=new THREE.Clock();let send=0;
+function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.04);if(active){let forward=-joy.y,right=joy.x;let speed=9;pos.x+=(Math.sin(yaw)*forward+Math.cos(yaw)*right)*speed*dt;pos.z+=(-Math.cos(yaw)*forward+Math.sin(yaw)*right)*speed*dt;pos.x=THREE.MathUtils.clamp(pos.x,-95,95);pos.z=THREE.MathUtils.clamp(pos.z,-95,95);me.position.set(pos.x,pos.y,pos.z);me.rotation.y=yaw;send+=dt;if(send>.06){socket.emit("move",{x:pos.x,z:pos.z,rot:yaw});send=0}}
+let target=new THREE.Vector3(pos.x+Math.sin(yaw)*5,2.5+pos.y,pos.z-Math.cos(yaw)*5);camera.position.lerp(target,.16);let look=new THREE.Vector3(pos.x+Math.sin(yaw)*12,1.4+pos.y,pos.z-Math.cos(yaw)*12);camera.lookAt(look);renderer.render(scene,camera)}
+loop();addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script></body></html>
